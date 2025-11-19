@@ -47,11 +47,11 @@ export function AssistantMessage({ message }: AssistantMessageProps) {
         )}
       </div>
       <div className="flex-1">
-        {/* Plan Status */}
-        {message.plan && message.plan.length > 0 && (
+        {/* Plan Status - hide when content is shown */}
+        {message.plan && message.plan.length > 0 && !message.content && (
           <div className="mb-4 space-y-2">
             {message.plan.map((status, idx) => (
-              <div key={idx} className="flex items-center gap-2 text-sm text-gray-400">
+              <div key={idx} className="flex items-center gap-2 text-sm text-gray-600">
                 {message.isStreaming && idx === message.plan!.length - 1 ? (
                   <Loader2 className="h-3 w-3 animate-spin" />
                 ) : (
@@ -68,7 +68,7 @@ export function AssistantMessage({ message }: AssistantMessageProps) {
           <div className="mb-4">
             <div className="flex items-center gap-2 mb-3">
               <Loader2 className="h-4 w-4 animate-spin text-[#20808d]" />
-              <span className="text-sm text-gray-400">Reading {message.sources.length} sources...</span>
+              <span className="text-sm text-gray-600">Reading {message.sources.length} sources...</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {message.sources.map((source, idx) => (
@@ -77,7 +77,7 @@ export function AssistantMessage({ message }: AssistantMessageProps) {
                   href={source.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-gray-700 bg-gray-900 px-3 py-1.5 text-xs text-gray-300 transition-colors hover:border-gray-600 hover:bg-gray-800"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
                 >
                   <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#20808d]" />
                   <span className="max-w-[200px] truncate">
@@ -89,11 +89,23 @@ export function AssistantMessage({ message }: AssistantMessageProps) {
           </div>
         )}
 
+        {/* Loading indicator when streaming but no content yet */}
+        {message.isStreaming && !message.content && (
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <Loader2 className="h-4 w-4 animate-spin text-[#20808d]" />
+            <span>
+              {message.plan && message.plan.length > 0 
+                ? message.plan[message.plan.length - 1]
+                : 'Thinking...'}
+            </span>
+          </div>
+        )}
+
         {/* Answer Content */}
         {message.content && (
           <div className="prose prose-invert max-w-none">
             <div 
-              className="text-gray-100 leading-relaxed [&>p]:mb-4 [&>table]:my-4 [&>table]:border-collapse [&>table]:w-full [&>table>thead>tr]:border-b [&>table>thead>tr]:border-gray-700 [&>table>thead>tr>th]:px-4 [&>table>thead>tr>th]:py-2 [&>table>thead>tr>th]:text-left [&>table>thead>tr>th]:font-medium [&>table>tbody>tr]:border-b [&>table>tbody>tr]:border-gray-800 [&>table>tbody>tr>td]:px-4 [&>table>tbody>tr>td]:py-2"
+              className="text-gray-900 leading-relaxed [&>p]:mb-4 [&>table]:my-4 [&>table]:border-collapse [&>table]:w-full [&>table>thead>tr]:border-b [&>table>thead>tr]:border-gray-300 [&>table>thead>tr>th]:px-4 [&>table>thead>tr>th]:py-2 [&>table>thead>tr>th]:text-left [&>table>thead>tr>th]:font-medium [&>table>tbody>tr]:border-b [&>table>tbody>tr]:border-gray-200 [&>table>tbody>tr>td]:px-4 [&>table>tbody>tr>td]:py-2"
               dangerouslySetInnerHTML={{ 
                 __html: formatMarkdown(message.content)
               }}
@@ -104,7 +116,7 @@ export function AssistantMessage({ message }: AssistantMessageProps) {
         {/* Citations */}
         {message.citations && message.citations.length > 0 && !message.isStreaming && (
           <div className="mt-6 pt-4">
-            <div className="text-xs font-medium text-gray-400 mb-3 uppercase tracking-wider">Sources</div>
+            <div className="text-xs font-medium text-gray-500 mb-3 uppercase tracking-wider">Sources</div>
             <div className="grid grid-cols-1 gap-2">
               {message.citations.map((citation, idx) => (
                 <a
@@ -112,30 +124,25 @@ export function AssistantMessage({ message }: AssistantMessageProps) {
                   href={citation.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-start gap-3 rounded-lg border border-gray-800 bg-gray-900/50 p-3 transition-colors hover:border-gray-700 hover:bg-gray-900"
+                  className="flex items-start gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 transition-colors hover:border-gray-300 hover:bg-gray-100"
                 >
-                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-gray-800 text-xs font-medium text-gray-400">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-gray-200 text-xs font-medium text-gray-600">
                     {idx + 1}
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium text-gray-200 mb-0.5 truncate">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium text-sm text-gray-900 mb-0.5 line-clamp-1">
                       {citation.title}
                     </div>
+                    <div className="text-xs text-gray-600 line-clamp-2 mb-1">
+                      {citation.snippet}
+                    </div>
                     <div className="text-xs text-gray-500 truncate">
-                      {new URL(citation.url).hostname.replace('www.', '')}
+                      {new URL(citation.url).hostname}
                     </div>
                   </div>
                 </a>
               ))}
             </div>
-          </div>
-        )}
-
-        {/* Loading State */}
-        {message.isStreaming && !message.content && !message.plan?.length && !message.sources?.length && (
-          <div className="flex items-center gap-2 text-gray-400">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span className="text-sm">Thinking...</span>
           </div>
         )}
       </div>

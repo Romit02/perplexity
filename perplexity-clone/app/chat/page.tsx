@@ -88,8 +88,6 @@ function ChatContent() {
           if (line.startsWith('data: ')) {
             const data = line.slice(6);
             
-            console.log('Raw SSE data:', data); // Debug log
-            
             if (data === '[DONE]') {
               setMessages((prev) =>
                 prev.map((msg) =>
@@ -108,8 +106,6 @@ function ChatContent() {
               
               // Skip events with empty content
               if (!event) continue;
-              
-              console.log('Processing event:', event); // Debug
               
               setMessages((prev) =>
                 prev.map((msg) => {
@@ -164,11 +160,6 @@ function ChatContent() {
                   }
 
                   if (event.type === 'answer' && event.content) {
-                    console.log('Answer event detected!', {
-                      currentContent: msg.content,
-                      newContent: event.content,
-                      willBecome: msg.content + event.content
-                    }); // Debug
                     return {
                       ...msg,
                       content: msg.content + event.content,
@@ -229,39 +220,41 @@ function ChatContent() {
   };
 
   return (
-    <div className="flex h-screen bg-gray-950">
-      {/* Sidebar */}
-      <Sidebar />
+    <div className="flex h-screen bg-white overflow-hidden">
+      {/* Sidebar - hidden on mobile */}
+      <div className="hidden md:block">
+        <Sidebar />
+      </div>
       
       {/* Main Content */}
       <div className="flex flex-1 flex-col">
         {/* Header */}
-        <header className="border-b border-gray-800 px-4 py-3">
+        <header className="border-b border-gray-200 px-3 md:px-4 py-3 bg-white">
           <div className="mx-auto flex max-w-4xl items-center justify-between">
             <div className="flex items-center gap-2">
-              <Logo className="h-6 w-6" />
-              <span className="text-xl font-normal tracking-tight text-gray-100">Perplexity</span>
+              <Logo className="h-5 w-5 md:h-6 md:w-6" />
+              <span className="text-lg md:text-xl font-normal tracking-tight text-gray-900">Perplexity</span>
             </div>
             <button
               onClick={handleNewChat}
-              className="flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-900 px-3 py-1.5 text-sm text-gray-300 transition-all hover:border-gray-600 hover:bg-gray-800"
+              className="flex items-center gap-1.5 md:gap-2 rounded-lg border border-gray-300 bg-white px-2.5 md:px-3 py-1.5 text-xs md:text-sm text-gray-700 transition-all hover:border-gray-400 hover:bg-gray-50"
             >
-              <Plus className="h-4 w-4" />
-              New Chat
+              <Plus className="h-3.5 w-3.5 md:h-4 md:w-4" />
+              <span className="hidden sm:inline">New Chat</span>
             </button>
           </div>
         </header>
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-4xl px-4 py-8">
+          <div className="mx-auto max-w-4xl px-3 md:px-4 py-4 md:py-8">
             <MessageList messages={messages} />
             <div ref={messagesEndRef} />
           </div>
         </div>
 
         {/* Input */}
-        <div className="border-t border-gray-800 bg-gray-950 px-4 py-4">
+        <div className="border-t border-gray-200 bg-white px-3 md:px-4 py-3 md:py-4">
           <div className="mx-auto max-w-4xl">
             <div className="relative flex items-end gap-2">
               <textarea
@@ -271,13 +264,13 @@ function ChatContent() {
                 onKeyDown={handleKeyDown}
                 placeholder="Ask a follow-up..."
                 rows={1}
-                className="max-h-32 min-h-[52px] flex-1 resize-none rounded-xl border border-gray-700 bg-gray-900 px-4 py-3 pr-12 text-base text-gray-100 placeholder-gray-400 outline-none transition-all focus:border-gray-600 focus:bg-gray-800 focus:shadow-sm"
+                className="max-h-32 min-h-[48px] md:min-h-[52px] flex-1 resize-none rounded-xl border border-gray-300 bg-gray-50 px-3 md:px-4 py-2.5 md:py-3 pr-10 md:pr-12 text-sm md:text-base text-gray-900 placeholder-gray-500 outline-none transition-all focus:border-gray-400 focus:bg-white focus:shadow-sm"
                 style={{ fieldSizing: 'content' } as any}
               />
               <button
                 onClick={() => handleSendMessage()}
                 disabled={!input.trim() || isStreaming}
-                className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-lg bg-[#20808d] text-white transition-colors hover:bg-[#1a6b76] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-lg bg-[#20808d] text-white transition-colors hover:bg-[#2a9aa8] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <ArrowUp className="h-4 w-4" />
               </button>
@@ -291,7 +284,7 @@ function ChatContent() {
 
 export default function ChatPage() {
   return (
-    <Suspense fallback={<div className="flex h-screen items-center justify-center">Loading...</div>}>
+    <Suspense fallback={<div className="flex h-screen items-center justify-center bg-white text-gray-900">Loading...</div>}>
       <ChatContent />
     </Suspense>
   );

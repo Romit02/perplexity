@@ -3,29 +3,22 @@ import { StreamEvent } from '@/types/chat';
 export function parseStreamResponse(data: string): StreamEvent | null {
   try {
     const parsed = JSON.parse(data);
-    console.log('Parsed data:', parsed); // Debug
 
     // Handle the actual API format with nested text field
     if (parsed.text) {
-      console.log('Found text field:', parsed.text); // Debug
       try {
         const textData = JSON.parse(parsed.text);
-        console.log('Parsed text data:', textData); // Debug
         
         // Handle array of steps
         if (Array.isArray(textData)) {
-          console.log('Text data is array with length:', textData.length); // Debug
           
           // Process FINAL step first (highest priority - the actual answer)
           const finalStep = textData.find(step => step.step_type === 'FINAL');
           if (finalStep && finalStep.content?.answer) {
-            console.log('Found FINAL step with answer'); // Debug
             // Parse the nested JSON string
             const answerData = typeof finalStep.content.answer === 'string' 
               ? JSON.parse(finalStep.content.answer) 
               : finalStep.content.answer;
-            
-            console.log('Answer data:', answerData); // Debug
             
             // Extract web results for citations
             const webResults = answerData.web_results || [];
@@ -74,7 +67,6 @@ export function parseStreamResponse(data: string): StreamEvent | null {
           }
         }
       } catch (e) {
-        console.error('Error parsing text field:', e); // Debug
         // If text is not JSON, just use it as content
         return {
           type: 'answer',
