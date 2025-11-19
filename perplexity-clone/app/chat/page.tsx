@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, Suspense } from 'react';
+import { useEffect, useRef, useState, Suspense, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { ArrowUp, Plus } from 'lucide-react';
 import { Message } from '@/types/chat';
 import { MessageList } from '@/components/message-list';
 import { parseStreamResponse } from '@/lib/stream-parser';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 function ChatContent() {
   const searchParams = useSearchParams();
@@ -15,13 +16,7 @@ function ChatContent() {
   const [isStreaming, setIsStreaming] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const initialQuery = searchParams.get('q');
-    if (initialQuery && messages.length === 0) {
-      handleSendMessage(initialQuery);
-    }
-  }, [searchParams]);
+  const initialQuerySent = useRef(false);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -31,13 +26,14 @@ function ChatContent() {
     scrollToBottom();
   }, [messages]);
 
-  const handleSendMessage = async (messageText: string = input) => {
-    if (!messageText.trim() || isStreaming) return;
+  const handleSendMessage = useCallback(async (messageText?: string) => {
+    const textToSend = messageText || input;
+    if (!textToSend.trim() || isStreaming) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
       role: 'user',
-      content: messageText,
+      content: textToSend,
     };
 
     const assistantMessage: Message = {
@@ -61,7 +57,7 @@ function ChatContent() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ question: messageText }),
+        body: JSON.stringify({ question: textToSend }),
       });
 
       if (!response.body) {
@@ -71,6 +67,7 @@ function ChatContent() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      let currentEvent = '';
 
       while (true) {
         const { done, value } = await reader.read();
@@ -82,8 +79,16 @@ function ChatContent() {
         buffer = lines.pop() || '';
 
         for (const line of lines) {
+          // Handle SSE event type
+          if (line.startsWith('event: ')) {
+            currentEvent = line.slice(7).trim();
+            continue;
+          }
+          
           if (line.startsWith('data: ')) {
             const data = line.slice(6);
+            
+            console.log('Raw SSE data:', data); // Debug log
             
             if (data === '[DONE]') {
               setMessages((prev) =>
@@ -96,21 +101,26 @@ function ChatContent() {
               continue;
             }
 
+            if (!data.trim()) continue; // Skip empty lines
+
             try {
               const event = parseStreamResponse(data);
+              
+              // Skip events with empty content
+              if (!event) continue;
               
               setMessages((prev) =>
                 prev.map((msg) => {
                   if (msg.id !== assistantMessage.id) return msg;
 
-                  if (event.type === 'plan') {
+                  if (event.type === 'plan' && event.status) {
                     return {
                       ...msg,
                       plan: [...(msg.plan || []), event.status],
                     };
                   }
 
-                  if (event.type === 'sources') {
+                  if (event.type === 'sources' && event.url) {
                     const existingSource = msg.sources?.find(s => s.url === event.url);
                     if (existingSource) {
                       return {
@@ -126,14 +136,14 @@ function ChatContent() {
                     };
                   }
 
-                  if (event.type === 'answer') {
+                  if (event.type === 'answer' && event.content) {
                     return {
                       ...msg,
                       content: msg.content + event.content,
                     };
                   }
 
-                  if (event.type === 'citations') {
+                  if (event.type === 'citations' && event.citations?.length) {
                     return {
                       ...msg,
                       citations: event.citations,
@@ -161,7 +171,16 @@ function ChatContent() {
     } finally {
       setIsStreaming(false);
     }
-  };
+  }, [input, isStreaming]);
+
+  useEffect(() => {
+    const initialQuery = searchParams.get('q');
+    if (initialQuery && !initialQuerySent.current) {
+      initialQuerySent.current = true;
+      handleSendMessage(initialQuery);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const handleNewChat = () => {
     setMessages([]);
@@ -176,18 +195,21 @@ function ChatContent() {
   };
 
   return (
-    <div className="flex h-screen flex-col bg-white">
+    <div className="flex h-screen flex-col bg-white dark:bg-gray-950">
       {/* Header */}
-      <header className="border-b border-gray-200 px-4 py-3">
+      <header className="border-b border-gray-200 dark:border-gray-800 px-4 py-3">
         <div className="mx-auto flex max-w-4xl items-center justify-between">
-          <h1 className="text-2xl font-normal tracking-tight text-gray-900">perplexity</h1>
-          <button
-            onClick={handleNewChat}
-            className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 transition-all hover:border-gray-300 hover:shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            New Chat
-          </button>
+          <h1 className="text-2xl font-normal tracking-tight text-gray-900 dark:text-gray-100">perplexity</h1>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <button
+              onClick={handleNewChat}
+              className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 transition-all hover:border-gray-300 dark:hover:border-gray-600 hover:shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              New Chat
+            </button>
+          </div>
         </div>
       </header>
 
@@ -200,7 +222,7 @@ function ChatContent() {
       </div>
 
       {/* Input */}
-      <div className="border-t border-gray-200 bg-white px-4 py-4">
+      <div className="border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 px-4 py-4">
         <div className="mx-auto max-w-4xl">
           <div className="relative flex items-end gap-2">
             <textarea
@@ -210,7 +232,7 @@ function ChatContent() {
               onKeyDown={handleKeyDown}
               placeholder="Ask a follow-up..."
               rows={1}
-              className="max-h-32 min-h-[52px] flex-1 resize-none rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 pr-12 text-base text-gray-900 placeholder-gray-500 outline-none transition-all focus:border-gray-300 focus:bg-white focus:shadow-sm"
+              className="max-h-32 min-h-[52px] flex-1 resize-none rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-4 py-3 pr-12 text-base text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 outline-none transition-all focus:border-gray-300 dark:focus:border-gray-600 focus:bg-white dark:focus:bg-gray-800 focus:shadow-sm"
               style={{ fieldSizing: 'content' } as any}
             />
             <button

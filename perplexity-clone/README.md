@@ -19,7 +19,8 @@ A pixel-perfect clone of Perplexity AI's chat interface with functional streamin
 - ✅ **New Chat Functionality** - Reset conversation with one click
 - ✅ **Smooth Animations** - Loading indicators, text appearing, sources fading in
 - ✅ **Auto-scroll Behavior** - Messages scroll to top, input stays fixed
-- ✅ **Light Mode Only** - Clean, professional interface
+- ✅ **Dark Theme** - Beautiful dark mode with theme toggle (defaults to dark)
+- ✅ **Light Mode** - Clean light mode available via toggle
 
 ## 🛠️ Tech Stack
 

@@ -1,40 +1,45 @@
 import { StreamEvent } from '@/types/chat';
 
-export function parseStreamResponse(data: string): StreamEvent {
+export function parseStreamResponse(data: string): StreamEvent | null {
   try {
     const parsed = JSON.parse(data);
 
-    if (parsed.type === 'plan') {
+    // Handle different event types
+    if (parsed.event === 'plan' || parsed.type === 'plan') {
       return {
         type: 'plan',
-        status: parsed.status,
+        status: parsed.status || parsed.data || parsed.message || '',
       };
     }
 
-    if (parsed.type === 'sources') {
+    if (parsed.event === 'sources' || parsed.type === 'sources') {
       return {
         type: 'sources',
-        url: parsed.url,
-        status: parsed.status,
+        url: parsed.url || parsed.data || '',
+        status: parsed.status || 'crawling',
       };
     }
 
-    if (parsed.type === 'answer') {
+    if (parsed.event === 'answer' || parsed.type === 'answer') {
       return {
         type: 'answer',
-        content: parsed.content,
+        content: parsed.content || parsed.data || parsed.message || '',
       };
     }
 
-    if (parsed.type === 'citations') {
+    if (parsed.event === 'citations' || parsed.type === 'citations') {
       return {
         type: 'citations',
-        citations: parsed.citations,
+        citations: parsed.citations || parsed.data || [],
       };
     }
 
-    throw new Error('Unknown event type');
+    // If no type matches, log and skip
+    console.warn('Unknown event type:', parsed);
+    return null;
   } catch (error) {
-    throw new Error(`Failed to parse stream response: ${error}`);
+    console.error('Parse error:', error, 'Data:', data);
+    // Return null instead of throwing
+    return null;
   }
 }
