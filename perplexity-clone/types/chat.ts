@@ -5,13 +5,19 @@ export interface StreamPlan {
 
 export interface StreamSource {
   type: 'sources';
-  url: string;
-  status: 'crawling' | 'completed';
+  url?: string;
+  urls?: string[];
+  status: 'crawling' | 'completed' | 'complete';
 }
 
 export interface StreamAnswer {
   type: 'answer';
   content: string;
+  citations?: Array<{
+    title: string;
+    url: string;
+    snippet: string;
+  }>;
 }
 
 export interface StreamCitation {

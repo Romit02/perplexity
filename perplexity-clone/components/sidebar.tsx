@@ -2,6 +2,7 @@
 
 import { Plus, MessageSquare, Clock } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { Logo } from '@/components/logo';
 
 export function Sidebar() {
   const router = useRouter();
@@ -12,8 +13,12 @@ export function Sidebar() {
 
   return (
     <div className="flex h-screen w-64 flex-col border-r border-gray-800 bg-gray-950">
-      {/* Header */}
-      <div className="p-4">
+      {/* Header with Logo */}
+      <div className="border-b border-gray-800 p-4">
+        <div className="mb-3 flex items-center gap-2">
+          <Logo className="h-5 w-5" />
+          <span className="text-lg font-normal tracking-tight text-gray-100">Perplexity</span>
+        </div>
         <button
           onClick={handleNewChat}
           className="flex w-full items-center gap-3 rounded-lg border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm text-gray-100 transition-all hover:border-gray-600 hover:bg-gray-800"

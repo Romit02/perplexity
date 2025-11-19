@@ -6,7 +6,8 @@ import { ArrowUp, Plus } from 'lucide-react';
 import { Message } from '@/types/chat';
 import { MessageList } from '@/components/message-list';
 import { parseStreamResponse } from '@/lib/stream-parser';
-import { ThemeToggle } from '@/components/theme-toggle';
+import { Sidebar } from '@/components/sidebar';
+import { Logo } from '@/components/logo';
 
 function ChatContent() {
   const searchParams = useSearchParams();
@@ -51,8 +52,7 @@ function ChatContent() {
     setIsStreaming(true);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://mock-askperplexity.piyushhhxyz.deno.net';
-      const response = await fetch(apiUrl, {
+      const response = await fetch('https://mock-askperplexity.piyushhhxyz.deno.net', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -109,37 +109,71 @@ function ChatContent() {
               // Skip events with empty content
               if (!event) continue;
               
+              console.log('Processing event:', event); // Debug
+              
               setMessages((prev) =>
                 prev.map((msg) => {
                   if (msg.id !== assistantMessage.id) return msg;
 
                   if (event.type === 'plan' && event.status) {
+                    // Replace the last plan status or add new one
+                    const existingPlan = msg.plan || [];
+                    const isSearching = event.status.includes('Searching');
+                    
+                    if (isSearching && existingPlan.length > 0) {
+                      // Replace last status with searching
+                      return {
+                        ...msg,
+                        plan: [...existingPlan.slice(0, -1), event.status],
+                      };
+                    }
+                    
                     return {
                       ...msg,
-                      plan: [...(msg.plan || []), event.status],
+                      plan: [...existingPlan, event.status],
                     };
                   }
 
-                  if (event.type === 'sources' && event.url) {
-                    const existingSource = msg.sources?.find(s => s.url === event.url);
-                    if (existingSource) {
+                  if (event.type === 'sources') {
+                    // Handle multiple URLs from sources
+                    if (event.urls && event.urls.length > 0) {
+                      const newSources = event.urls.map(url => ({ url, status: event.status }));
                       return {
                         ...msg,
-                        sources: msg.sources?.map(s =>
-                          s.url === event.url ? { ...s, status: event.status } : s
-                        ),
+                        sources: newSources,
+                        plan: [...(msg.plan || []), 'Reading sources...'],
                       };
                     }
-                    return {
-                      ...msg,
-                      sources: [...(msg.sources || []), { url: event.url, status: event.status }],
-                    };
+                    
+                    // Handle single URL
+                    if (event.url) {
+                      const existingSource = msg.sources?.find(s => s.url === event.url);
+                      if (existingSource) {
+                        return {
+                          ...msg,
+                          sources: msg.sources?.map(s =>
+                            s.url === event.url ? { ...s, status: event.status } : s
+                          ),
+                        };
+                      }
+                      return {
+                        ...msg,
+                        sources: [...(msg.sources || []), { url: event.url, status: event.status }],
+                      };
+                    }
                   }
 
                   if (event.type === 'answer' && event.content) {
+                    console.log('Answer event detected!', {
+                      currentContent: msg.content,
+                      newContent: event.content,
+                      willBecome: msg.content + event.content
+                    }); // Debug
                     return {
                       ...msg,
                       content: msg.content + event.content,
+                      citations: event.citations || msg.citations,
+                      plan: [...(msg.plan || []), 'Generating answer...'],
                     };
                   }
 
@@ -195,53 +229,59 @@ function ChatContent() {
   };
 
   return (
-    <div className="flex h-screen flex-col bg-white dark:bg-gray-950">
-      {/* Header */}
-      <header className="border-b border-gray-200 dark:border-gray-800 px-4 py-3">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
-          <h1 className="text-2xl font-normal tracking-tight text-gray-900 dark:text-gray-100">perplexity</h1>
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
+    <div className="flex h-screen bg-gray-950">
+      {/* Sidebar */}
+      <Sidebar />
+      
+      {/* Main Content */}
+      <div className="flex flex-1 flex-col">
+        {/* Header */}
+        <header className="border-b border-gray-800 px-4 py-3">
+          <div className="mx-auto flex max-w-4xl items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Logo className="h-6 w-6" />
+              <span className="text-xl font-normal tracking-tight text-gray-100">Perplexity</span>
+            </div>
             <button
               onClick={handleNewChat}
-              className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 transition-all hover:border-gray-300 dark:hover:border-gray-600 hover:shadow-sm"
+              className="flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-900 px-3 py-1.5 text-sm text-gray-300 transition-all hover:border-gray-600 hover:bg-gray-800"
             >
               <Plus className="h-4 w-4" />
               New Chat
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-4xl px-4 py-8">
-          <MessageList messages={messages} />
-          <div ref={messagesEndRef} />
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-4xl px-4 py-8">
+            <MessageList messages={messages} />
+            <div ref={messagesEndRef} />
+          </div>
         </div>
-      </div>
 
-      {/* Input */}
-      <div className="border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 px-4 py-4">
-        <div className="mx-auto max-w-4xl">
-          <div className="relative flex items-end gap-2">
-            <textarea
-              ref={inputRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Ask a follow-up..."
-              rows={1}
-              className="max-h-32 min-h-[52px] flex-1 resize-none rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-4 py-3 pr-12 text-base text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 outline-none transition-all focus:border-gray-300 dark:focus:border-gray-600 focus:bg-white dark:focus:bg-gray-800 focus:shadow-sm"
-              style={{ fieldSizing: 'content' } as any}
-            />
-            <button
-              onClick={() => handleSendMessage()}
-              disabled={!input.trim() || isStreaming}
-              className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-lg bg-[#20808d] text-white transition-colors hover:bg-[#1a6b76] disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </button>
+        {/* Input */}
+        <div className="border-t border-gray-800 bg-gray-950 px-4 py-4">
+          <div className="mx-auto max-w-4xl">
+            <div className="relative flex items-end gap-2">
+              <textarea
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Ask a follow-up..."
+                rows={1}
+                className="max-h-32 min-h-[52px] flex-1 resize-none rounded-xl border border-gray-700 bg-gray-900 px-4 py-3 pr-12 text-base text-gray-100 placeholder-gray-400 outline-none transition-all focus:border-gray-600 focus:bg-gray-800 focus:shadow-sm"
+                style={{ fieldSizing: 'content' } as any}
+              />
+              <button
+                onClick={() => handleSendMessage()}
+                disabled={!input.trim() || isStreaming}
+                className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-lg bg-[#20808d] text-white transition-colors hover:bg-[#1a6b76] disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <ArrowUp className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
